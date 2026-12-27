@@ -85,6 +85,97 @@
     gap: 8px;
   }
 
+  /* ================= ZONA ONLINE (STORIES) ================= */
+  .online-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 16px 0 12px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+
+  .online-title {
+    padding: 0 24px 10px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .online-strip {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    padding: 6px 24px 12px;
+    scrollbar-width: thin;
+  }
+  .online-strip::-webkit-scrollbar { height: 6px; }
+  .online-strip::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 10px;
+  }
+
+  .story-item {
+    flex: 0 0 auto;
+    width: 74px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-family: inherit;
+  }
+
+  .story-ring {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    padding: 3px;
+    background: linear-gradient(45deg, var(--accent), var(--gold));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s;
+  }
+  .story-item:hover .story-ring { transform: scale(1.05); }
+
+  .story-ring.offline {
+    background: var(--border);
+  }
+
+  .story-ring .avatar {
+    width: 56px;
+    height: 56px;
+    border: 2px solid var(--card);
+    font-size: 1rem;
+  }
+
+  .story-name {
+    font-size: 0.7rem;
+    font-weight: 600;
+    max-width: 74px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+  }
+
+  .story-status {
+    font-size: 0.62rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .story-status.online {
+    color: var(--green);
+    font-weight: 700;
+  }
+
   /* Pesquisa */
   .search-wrap {
     position: relative;
@@ -122,7 +213,6 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    cursor: pointer;
     transition: 0.2s;
   }
   .user-card:hover {
@@ -144,6 +234,7 @@
     color: var(--accent);
     flex-shrink: 0;
     overflow: hidden;
+    position: relative;
   }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
 
@@ -174,6 +265,24 @@
     white-space: nowrap;
   }
   .user-badge.green { color: var(--green); border-color: var(--green); }
+
+  .ver-btn {
+    background: var(--bg);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 7px 16px;
+    border-radius: 30px;
+    font-weight: 700;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: 0.2s;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .ver-btn:hover {
+    background: var(--accent);
+    color: #fff;
+  }
 
   /* Detalhes */
   .detail-section { display: none; }
@@ -216,6 +325,8 @@
     font-size: 0.85rem;
     cursor: pointer;
     transition: 0.2s;
+    text-decoration: none;
+    display: inline-block;
   }
   .btn:hover { border-color: var(--accent); color: var(--accent); }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -290,7 +401,6 @@
     color: var(--muted);
     white-space: nowrap;
   }
-  .linha .tag.hot { color: var(--accent); border-color: var(--accent); }
 
   .empty {
     text-align: center;
@@ -319,6 +429,13 @@
 
   <!-- ============ LISTA ============ -->
   <div id="viewLista">
+
+    <!-- ZONA ONLINE (STORIES) -->
+    <div class="online-section">
+      <div class="online-title">🟢 Online agora <span id="countOnline" class="user-badge">0</span></div>
+      <div id="onlineStrip" class="online-strip loading">A carregar…</div>
+    </div>
+
     <div class="card">
       <h3>👥 Utilizadores <span id="countUsers" class="user-badge">0</span></h3>
 
@@ -471,6 +588,26 @@ function avatarHTML(u) {
   return iniciais(u.nome);
 }
 
+function calcularStatus(ultimoAcesso) {
+  if (!ultimoAcesso) return { online: false, texto: 'Nunca acedeu', min: Infinity };
+
+  const agora = new Date();
+  const acesso = new Date(ultimoAcesso);
+  const diferencaMinutos = Math.floor((agora - acesso) / 60000);
+
+  if (diferencaMinutos <= 2) {
+    return { online: true, texto: 'Online agora', min: diferencaMinutos };
+  } else if (diferencaMinutos < 60) {
+    return { online: false, texto: `Saiu há ${diferencaMinutos} min`, min: diferencaMinutos };
+  } else if (diferencaMinutos < 1440) {
+    const horas = Math.floor(diferencaMinutos / 60);
+    return { online: false, texto: `Saiu há ${horas}h`, min: diferencaMinutos };
+  } else {
+    const dias = Math.floor(diferencaMinutos / 1440);
+    return { online: false, texto: `Saiu há ${dias} dia(s)`, min: diferencaMinutos };
+  }
+}
+
 /* =========================================================
    API
 ========================================================= */
@@ -507,29 +644,84 @@ async function carregarJogos() {
 }
 
 /* =========================================================
+   ZONA ONLINE (STORIES)
+========================================================= */
+function renderOnlineStrip() {
+  const el = document.getElementById('onlineStrip');
+  const badge = document.getElementById('countOnline');
+
+  const comStatus = usersCache.map(u => ({
+    u,
+    status: calcularStatus(u.ultimoAcesso)
+  }));
+
+  const online = comStatus
+    .filter(x => x.status.online)
+    .sort((a, b) => a.status.min - b.status.min);
+
+  badge.textContent = online.length;
+
+  // Se ninguém está online, mostramos os que saíram mais recentemente
+  let mostrar = online;
+  if (mostrar.length === 0) {
+    mostrar = comStatus
+      .filter(x => x.u.ultimoAcesso)
+      .sort((a, b) => a.status.min - b.status.min)
+      .slice(0, 8);
+  }
+
+  if (mostrar.length === 0) {
+    el.classList.remove('loading');
+    el.innerHTML = `<div class="empty" style="padding-left:24px;">Ninguém online de momento.</div>`;
+    return;
+  }
+
+  el.classList.remove('loading');
+  el.innerHTML = mostrar.map(({ u, status }) => `
+    <button class="story-item" onclick="abrirDetalhe(${u.id})">
+      <div class="story-ring ${status.online ? '' : 'offline'}">
+        <div class="avatar">${avatarHTML(u)}</div>
+      </div>
+      <div class="story-name">${u.nome || 'Sem nome'}</div>
+      <div class="story-status ${status.online ? 'online' : ''}">${status.texto}</div>
+    </button>
+  `).join('');
+}
+
+/* =========================================================
    RENDER LISTA
 ========================================================= */
 function renderLista(filtro = '') {
   const el = document.getElementById('listaUsers');
   const f = filtro.trim().toLowerCase();
 
-  const lista = usersCache.filter(u => {
-    if (!f) return true;
-    return (
-      (u.nome || '').toLowerCase().includes(f) ||
-      (u.nickname || '').toLowerCase().includes(f) ||
-      (u.whatsapp || '').toString().includes(f)
-    );
-  });
+  const lista = usersCache
+    .map(u => ({ u, status: calcularStatus(u.ultimoAcesso) }))
+    .filter(({ u }) => {
+      if (!f) return true;
+      return (
+        (u.nome || '').toLowerCase().includes(f) ||
+        (u.nickname || '').toLowerCase().includes(f) ||
+        (u.whatsapp || '').toString().includes(f)
+      );
+    })
+    // Ordenar: online primeiro, depois quem acedeu mais recentemente
+    .sort((a, b) => {
+      if (a.status.online !== b.status.online) return a.status.online ? -1 : 1;
+      return a.status.min - b.status.min;
+    });
 
   if (lista.length === 0) {
     el.innerHTML = `<div class="empty">${usersCache.length === 0 ? 'Sem utilizadores registados.' : 'Nenhum resultado.'}</div>`;
     return;
   }
 
-  el.innerHTML = lista.map(u => `
-    <div class="user-card" onclick="abrirDetalhe(${u.id})">
-      <div class="avatar">${avatarHTML(u)}</div>
+  el.innerHTML = lista.map(({ u, status }) => `
+    <div class="user-card">
+      <div class="avatar">
+        ${avatarHTML(u)}
+        <div style="position:absolute; bottom:0; right:0; width:12px; height:12px; border-radius:50%; background:${status.online ? '#0f9d58' : '#64748b'}; border:2px solid var(--card);"></div>
+      </div>
       <div class="user-info">
         <div class="nome">${u.nome || 'Sem nome'}</div>
         <div class="meta">
@@ -537,8 +729,11 @@ function renderLista(filtro = '') {
           <span>📱 ${u.whatsapp || '—'}</span>
           <span>📅 ${fmtData(u.dataRegisto).split(' ')[0]}</span>
         </div>
+        <div class="meta" style="color: ${status.online ? '#0f9d58' : 'var(--muted)'}; margin-top: 4px; font-weight:600; font-size: 0.72rem;">
+          ${status.online ? '🟢 Online' : '⚫ ' + status.texto}
+        </div>
       </div>
-      <span class="user-badge green">${(u.historico || []).length} ⬇</span>
+      <button class="ver-btn" onclick="abrirDetalhe(${u.id})">Ver</button>
     </div>
   `).join('');
 }
@@ -546,11 +741,6 @@ function renderLista(filtro = '') {
 /* =========================================================
    RENDER DETALHE
 ========================================================= */
-function nomeJogo(id) {
-  const j = jogosCache.find(x => String(x.id) === String(id));
-  return j ? j.nome : `Jogo #${id}`;
-}
-
 function renderListaJogos(containerId, ids, vazio) {
   const el = document.getElementById(containerId);
   if (!ids || ids.length === 0) {
@@ -578,12 +768,10 @@ function abrirDetalhe(id) {
   document.getElementById('viewLista').classList.add('hidden');
   document.getElementById('viewDetalhe').classList.add('active');
 
-  // Cabeçalho
   document.getElementById('dAvatar').innerHTML = avatarHTML(u);
   document.getElementById('dNome').textContent = u.nome || 'Sem nome';
   document.getElementById('dNick').textContent = `@${u.nickname || 'sem nickname'}`;
 
-  // Info
   document.getElementById('dWhats').textContent = u.whatsapp || '—';
   document.getElementById('dCidade').textContent = u.cidade || '—';
   document.getElementById('dNacionalidade').textContent = u.nacionalidade || '—';
@@ -592,7 +780,6 @@ function abrirDetalhe(id) {
   document.getElementById('dId').textContent = u.id ?? '—';
   document.getElementById('dBio').textContent = u.bio || 'Sem bio.';
 
-  // WhatsApp link
   const wBtn = document.getElementById('dWhatsBtn');
   if (u.whatsapp) {
     wBtn.href = `https://wa.me/258${u.whatsapp}`;
@@ -601,7 +788,6 @@ function abrirDetalhe(id) {
     wBtn.style.display = 'none';
   }
 
-  // Contadores
   const historico = u.historico || [];
   const favoritos = u.favoritos || [];
   const likesObj = u.likes || {};
@@ -613,7 +799,6 @@ function abrirDetalhe(id) {
   document.getElementById('dLikes').textContent = curtidos.length;
   document.getElementById('dDislikes').textContent = naoCurtidos.length;
 
-  // Listas
   renderListaJogos('listaHistorico', historico, 'Sem downloads registados.');
   renderListaJogos('listaFavoritos', favoritos, 'Sem favoritos.');
   renderListaJogos('listaCurtidos', curtidos, 'Sem likes dados.');
@@ -633,7 +818,6 @@ function voltarLista() {
    INIT
 ========================================================= */
 async function init() {
-  // Buscar utilizadores e jogos em paralelo
   const [users, jogos] = await Promise.all([
     carregarUtilizadores(),
     carregarJogos()
@@ -644,9 +828,9 @@ async function init() {
 
   document.getElementById('countUsers').textContent = users.length;
 
+  renderOnlineStrip();
   renderLista();
 
-  // Pesquisa em tempo real
   document.getElementById('searchInput').addEventListener('input', (e) => {
     renderLista(e.target.value);
   });
